@@ -1,0 +1,44 @@
+{
+  "latestVersion": "1.0.2",
+  "releases": [
+    {
+      "version": "1.0.2",
+      "date": "2026-12-12",
+      "title": "Clean new-player teams",
+      "features": [
+        "New players start with five blank teams named Team 1 through Team 5.",
+        "Find Opponent remains disabled until the selected team has all six Pokémon."
+      ],
+      "bugFixes": [
+        "New-account cloud saves now use the same five-team blank starting setup."
+      ]
+    },
+    {
+      "version": "1.0.1",
+      "date": "2026-12-12",
+      "title": "Start with a clean team builder",
+      "features": [
+        "New players start with no teams, no Pokémon added, and no pre-filled team names.",
+        "Players can create a team and add Pokémon to its six empty slots."
+      ],
+      "bugFixes": [
+        "Battle access is locked until the selected team contains all six Pokémon."
+      ],
+      "improvements": [
+        "Save files and cloud saves now preserve empty team lists and partially built teams."
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-11",
+      "title": "First versioned release",
+      "features": [
+        "Added player-controlled update checks and a release-history view."
+      ],
+      "bugFixes": [],
+      "improvements": [
+        "Added cloud-save protection for pending changes and offline recovery."
+      ]
+    }
+  ]
+}
