@@ -2,6 +2,16 @@
 "latestVersion": "1.0.3",
 "releases": [
     {
+      "version": "1.0.3",
+      "date": "2026-12-14",
+      "title": "Update notification test",
+      "features": [
+        "Testing the release notes display in the update notification."
+      ],
+      "bugFixes": [],
+      "improvements": []
+       },
+    {
       "version": "1.0.2",
       "date": "2026-12-12",
       "title": "Clean new-player teams",
