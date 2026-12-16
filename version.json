@@ -1,6 +1,16 @@
 {
-  "latestVersion": "1.0.2",
+  "latestVersion": "1.0.3",
   "releases": [
+    {
+      "version": "1.0.3",
+      "date": "2026-12-15",
+      "title": "Team builder and battle result fixes",
+      "features": [],
+      "bugFixes": [
+        "The selected nature now displays correctly in the team builder, including the raised and lowered stat indicators.",
+        "If both sides lose their final Pokémon during the same move, the side whose final Pokémon fainted first loses. This awards the win when an attack KOs the last opponent before Rocky Helmet retaliation."
+      ]
+    },
     {
       "version": "1.0.2",
       "date": "2026-12-12",

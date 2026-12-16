@@ -100,8 +100,8 @@ textarea{height:150px;font:13px/1.35 ui-monospace,monospace}
 <script>
 
 // ---- Account and cloud-save support (Supabase)
-const DD_VERSION='1.0.2';
-const DD_RELEASES_FALLBACK=[{version:'1.0.0',date:'2026-12-11',title:'First versioned release',changes:['Introduced version tracking and the release-history foundation.']}];
+const DD_VERSION='1.0.3';
+const DD_RELEASES_FALLBACK=[{version:'1.0.3',date:'2026-12-15',title:'Team builder and battle result fixes',bugFixes:['The selected nature now displays correctly in the team builder, including its raised and lowered stat indicators.','If both sides lose their final Pokémon during the same move, the side whose final Pokémon fainted first loses; this correctly awards the win when an attack KOs the last opponent before Rocky Helmet retaliation.']},{version:'1.0.0',date:'2026-12-11',title:'First versioned release',changes:['Introduced version tracking and the release-history foundation.']}];
 let ddReleaseManifest=null,ddUpdateAvailable=false,ddLatestVersion=DD_VERSION,ddManifestChecked=false;
 function ddEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function ddVersionParts(v){const m=String(v||'').match(/^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/);return m?m.slice(1,4).map(Number):null}
@@ -444,7 +444,7 @@ function enter(m){m.first=1;if(m.ab==='Slow Start')m.ss=5;const a=m.ab;L(`${S.si
  else if(a==='Psychic Surge'){S.terr=5;L('Psychic Terrain covers the field!')}
  else if(a==='Intimidate')foes(m).forEach(f=>{L(`${m.n} intimidates ${f.n}!`);boost(f,'atk',-1,m)});
  else if(a==='Hospitality')mates(m).forEach(x=>heal(x,.25))}
-function faint(t){t.alive=false;t.hp=0;t.subHP=0;S.rv.km.push([S.turn,t.side,t.n,S.ca&&S.ca.side!==t.side?S.ca.n:null,S.cv]);releaseCommander(t);L(`${t.n} fainted!`,'f');const s=S.sides[t.side];s.act[s.act.indexOf(t)]=null;s.fallen++}
+function faint(t){t.alive=false;t.hp=0;t.subHP=0;S.rv.km.push([S.turn,t.side,t.n,S.ca&&S.ca.side!==t.side?S.ca.n:null,S.cv]);releaseCommander(t);L(`${t.n} fainted!`,'f');const s=S.sides[t.side];s.act[s.act.indexOf(t)]=null;s.fallen++;if(!s.team.some(m=>m.alive)){S.eliminatedSides=S.eliminatedSides||[];if(!S.eliminatedSides.includes(t.side))S.eliminatedSides.push(t.side)}}
 function hurt(t,n){n=Math.max(0,Math.min(n,t.hp));
  if(n>=t.hp&&t.sash&&t.hp===t.mhp){n=t.hp-1;t.sash=0;t.it=null;L(`${t.n} hung on using its Focus Sash!`)}
  t.hp-=n;if(t.hp<=0)faint(t);else if(t.it==='Sitrus Berry'&&t.hp<=t.mhp/2){t.it=null;t.hp=Math.min(t.mhp,t.hp+Math.floor(t.mhp/4));L(`${t.n} ate its Sitrus Berry!`)}if(t.alive&&n>0&&(t.it==='Eject Button'&&S.ca&&S.ca.side!==t.side||t.ab==='Emergency Exit'&&t.hp<=t.mhp/2&&t.hp+n>t.mhp/2))(S.ej=S.ej||[]).push(t);return n}
@@ -518,7 +518,7 @@ function ai1(m){const fo=foes(m),ally=mates(m);let best=-1,pick=null;
   s+=(v.pr||0)*5;s*=R(.92,1.08);if(s>best){best=s;pick={m,mv:n,t,ti:S.sides[t.side].act.indexOf(t)}}
  })});return pick||{m,mv:m.mv[0],t:fo[0],ti:S.sides[fo[0].side].act.indexOf(fo[0])}}
 function reset(m){m.boosts={atk:0,def:0,spa:0,spd:0,spe:0};m.enc=null;m.lastMv=null;m.redir=0;m.flinch=0;m.pc=0;m.salt=0;m.recharge=0;m.subHP=0}
-function winner(){const d=s=>!S.sides[s].team.some(m=>m.alive);return d(0)?1:d(1)?0:null}
+function winner(){const d=s=>!S.sides[s].team.some(m=>m.alive),a=d(0),b=d(1);if(a&&b){const order=S.eliminatedSides||[];return order.length>1?(order[0]===0?1:0):1}return a?1:b?0:null}
 function turn(){const from=S.log.length;S.turn++;L(`Turn ${S.turn}`,'t');const A=[];
  S.cmd.forEach((c,i)=>{if(c&&c!=='x')A.push({...c,m:S.sides[0].act[i]})});act(1).filter(m=>!m.cmd).forEach(m=>A.push(ai(m)));S.A=A;
  A.filter(a=>a.sw!=null).forEach(a=>{const sd=S.sides[0],i=sd.act.indexOf(a.m);releaseCommander(a.m);reset(a.m);S.rv.sw++;L(`${a.m.n}, come back!`);sd.act[i]=sd.team[a.sw];enter(sd.team[a.sw])});
@@ -818,7 +818,7 @@ function builder(){
  const dexList=`<datalist id='dexl'>${Object.keys(DB.S).sort().map(n=>`<option value='${esc(n)}'>`).join('')}</datalist>`;
  const nameField=`<label class='sub'>Team name<input value='${esc(TNAMES[CUR]||'')}' placeholder='Optional team name' maxlength='24' onchange='rename(this.value)'></label>`;
  if(!m||!m.n)return nav('build')+teamBar()+`<div class='bld'><div class='tl'>${slotList}${nameField}<button onclick='resetTeam()'>Clear this team</button></div><div class='ed'><h2>Empty Pokémon slot ${UI.slot+1}</h2><p class='sub'>Choose a Pokémon to add it to this slot.</p><label>Pokémon (${Object.keys(DB.S).length} available)<input list='dexl' placeholder='Start typing a Pokémon name' onchange='setSlot(0,this.value)'></label>${dexList}<p class='sub'>${TEAM.filter(Boolean).length}/6 Pokémon added. A full team of six is required before battling.</p><label style='margin-top:10px'>Backup of your teams: copy this JSON to move teams to another browser, or paste a backup and press Import</label><textarea id='bk'>${JSON.stringify({names:TNAMES,cur:CUR,teams:TEAMS}).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</textarea><p><button onclick='importTeams()'>Import pasted backup</button></p></div></div>`;
- const s=DB.S[m.n]||{a:[m.ab],f:0},t={...m,mega:0};calc(t);const tot=m.sp.reduce((a,b)=>a+b,0),K=['hp','atk','def','spa','spd','spe'],val=[t.mhp,t.st.atk,t.st.def,t.st.spa,t.st.spd,t.st.spe],nm=natName(m.n),iss=teamIssues();const op=(arr,sel)=>arr.map(x=>`<option ${x===sel?'selected':''}>${x}</option>`).join('');
+ const s=DB.S[m.n]||{a:[m.ab],f:0},t={...m,mega:0};calc(t);const tot=m.sp.reduce((a,b)=>a+b,0),K=['hp','atk','def','spa','spd','spe'],val=[t.mhp,t.st.atk,t.st.def,t.st.spa,t.st.spd,t.st.spe],nm=natName(m.nat),iss=teamIssues();const op=(arr,sel)=>arr.map(x=>`<option ${x===sel?'selected':''}>${x}</option>`).join('');
  return nav('build')+teamBar()+`<div class='bld'><div class='tl'>${slotList}${nameField}<button onclick='resetTeam()'>Clear this team</button></div><div class='ed'><h2 style='margin-top:0'>${esc(m.n)}${m.ms&&m.it===m.ms?' (can Mega Evolve)':''}</h2><p class='sub'>${TEAM.filter(Boolean).length}/6 Pokémon added. ${isTeamComplete()?'Your team is ready to battle.':'Add all six Pokémon to unlock battles.'}</p>${iss.length?`<p style='color:var(--hr)'>${iss.join('<br>')}</p>`:''}<div class='fg'>
  <label>Pokémon (${Object.keys(DB.S).length} in Reg M-D)<input list='dexl' value='${esc(m.n)}' onchange='setSlot(0,this.value)'></label><label>Item<select onchange='setSlot(1,this.value)'><option value=''>(none)</option>${op([...DB.I,...stonesFor(m)],m.it)}</select></label><label>Ability<select onchange='setSlot(3,this.value)'>${op(s.a,m.ab)}</select></label><label>Nature<select onchange='setSlot(2,this.value)'>${op(Object.keys(NATS),nm)}</select></label></div>
  <label>Moves (${legalMoves(m).length} learnable in Champions)</label><div class='fg'>${[0,1,2,3].map(i=>`<input list='mvl' value='${esc(m.mv[i]||'')}' onchange='setSlot(${10+i},this.value)'>`).join('')}</div><datalist id='mvl'>${legalMoves(m).map(n=>`<option value='${esc(n)}'>`).join('')}</datalist><label>Stat points: max 32 each, ${tot}/66 used (level 50)</label>${SPN.map((x,i)=>`<div class='st'><span>${x}${NATS[nm][0]===K[i]?' +':NATS[nm][1]===K[i]?' -':''}</span><div class='sb'><i style='width:${Math.min(100,val[i]/3.2)}%'></i></div><input type='number' min='0' max='32' value='${m.sp[i]}' onchange='setSlot(${20+i},this.value)'><b>${val[i]}</b></div>`).join('')}
