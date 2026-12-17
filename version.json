@@ -1,6 +1,17 @@
 {
-  "latestVersion": "1.0.5",
+  "latestVersion": "1.0.6",
   "releases": [
+    {
+      "version": "1.0.6",
+      "date": "2026-12-17",
+      "title": "Phantom Force battle mechanics",
+      "features": [],
+      "bugFixes": [
+        "Phantom Force now takes two turns: the user vanishes on the first turn and attacks its selected target on the next turn.",
+        "A vanished Pokémon avoids incoming attacks, and Phantom Force bypasses Protect when it lands.",
+        "Switching out cancels a queued Phantom Force; if the target leaves its slot, the attack resolves against the Pokémon occupying that slot when Phantom Force lands."
+      ]
+    },
     {
       "version": "1.0.5",
       "date": "2026-12-16",

@@ -470,11 +470,15 @@ function statFx(m,t,v){if(v.swap){const blocked=new Set(['As One','Battle Bond',
  if(v.soak){t.ty=['Water'];L(`${t.n} transformed into the Water type!`)}
  if(v.enc){if(!t.lastMv||t.enc)L('But it failed!');else{t.enc={mv:t.lastMv,t:3};L(`${t.n} got an encore!`)}}
  if(v.slp){if(t.status||t.ty.includes('Grass')||t.ab==='Purifying Salt')L(`It doesn't affect ${t.n}...`);else{t.status='slp';t.slp=2+Math.floor(Math.random()*3);L(`${t.n} fell asleep!`)}}}
-function exec(a){const m=a.m;if(!m.alive||m.cmd||!S.sides[m.side].act.includes(m))return;let name=a.mv;if(m.enc&&m.lastMv&&name!==m.enc.mv)name=m.enc.mv;const v=M[name],pr=pri({m,mv:name});
+function exec(a){const m=a.m;if(!m.alive||m.cmd||!S.sides[m.side].act.includes(m))return;
+ let phantomRelease=!!m.phantomCharge;
+ if(phantomRelease){const ch=m.phantomCharge;const target=S.sides[ch.side]?.act[ch.slot];a={...a,t:target&&target.alive?target:null,ti:ch.slot};a.mv='Phantom Force'}
+ let name=phantomRelease?'Phantom Force':a.mv;if(!phantomRelease&&m.enc&&m.lastMv&&name!==m.enc.mv)name=m.enc.mv;const v=M[name],pr=pri({m,mv:name});
  m.moved=1;S.ca=m;S.cv=name;if(m.recharge){m.recharge=0;L(`${m.n} must recharge!`,'s');return}if(m.flinch){L(`${m.n} flinched and couldn't move!`,'s');return}
  if(m.status==='slp'){if(--m.slp>0){L(`${m.n} is fast asleep.`,'s');return}m.status=null;L(`${m.n} woke up!`)}
  if(m.status==='par'&&rnd(.25)){L(`${m.n} is fully paralyzed and couldn't move!`,'s');return}
  if((v.fo||v.fi)&&!m.first){L(`${m.n} used ${name}! But it failed!`);return}
+ if(phantomRelease)m.phantomCharge=null;
  L(`${m.n} used ${name}!`,'u');m.lastMv=name;
  if(v.wide){m.pc=0;selfFx(m,v);return}
  if(v.pro){if(!m.pc||rnd(1/Math.pow(3,m.pc))){m.pc++;m.prot=1;L(`${m.n} protected itself!`)}else{m.pc=0;S.rv.pf[m.side]++;L('But it failed!')}return}
@@ -484,9 +488,11 @@ function exec(a){const m=a.m;if(!m.alive||m.cmd||!S.sides[m.side].act.includes(m
  else{const fo=foes(m);let t=a.t&&a.t.alive&&!a.t.cmd&&S.sides[a.t.side].act.includes(a.t)?a.t:(S.sides[1-m.side].act[a.ti]&&S.sides[1-m.side].act[a.ti].alive?S.sides[1-m.side].act[a.ti]:fo[Math.floor(Math.random()*fo.length)]);
   const rd=t&&t.side!==m.side?fo.find(x=>x.redir&&x!==t&&(x.redir==='fm'||!m.ty.includes('Grass'))):null;if(rd&&!v.ig){t=rd;L(`${rd.n} drew the attack!`)}
   if(!t){L('But there was no target...');return}ts=[t]}
+ if(name==='Phantom Force'&&!phantomRelease){const t=ts[0],slot=S.sides[t.side].act.indexOf(t);m.phantomCharge={side:t.side,slot};L(`${m.n} vanished instantly!`,'s');return}
  let hit=0;const sp=ts.length>1?.75:1;
  for(const t of ts){if(!t.alive||!m.alive||t.cmd)continue;const sd=S.sides[t.side];
-  if(t.prot){S.rv.pb[t.side]++;L(`${t.n} protected itself!`);continue}
+  if(t.phantomCharge){L(`${t.n} is vanished and cannot be hit!`);continue}
+  if(t.prot&&!(name==='Phantom Force'&&phantomRelease)){S.rv.pb[t.side]++;L(`${t.n} protected itself!`);continue}
   if(sd.wg&&(v.tg==='f'||v.tg==='all')){S.rv.pb[t.side]++;L(`Wide Guard protected ${t.n}!`);continue}
   if(S.terr&&pr>0&&grounded(t)&&t.side!==m.side){L(`Psychic Terrain blocked the priority move on ${t.n}!`);continue}
   if(m.ab==='Prankster'&&v.c==='x'&&t.side!==m.side&&t.ty.includes('Dark')){L(`${t.n}'s Dark typing blocked the Prankster-boosted move!`);continue}
@@ -524,7 +530,7 @@ function ai1(m){const fo=foes(m),ally=mates(m);let best=-1,pick=null;
   else if(v.c!=='x'){const xs=v.tg==='o'?[t]:fo;let total=0;xs.forEach(x=>{const d=dmg(m,x,v,xs.length>1?.75:1,false)[0];total+=Math.min(d,x.hp)/Math.max(1,x.hp)*100+(d>=x.hp?65:0)});s=total*((v.a||100)/100);if(v.tg==='all'&&ally.some(a=>eff(v,a)>0))s=0}
   s+=(v.pr||0)*5;s*=R(.92,1.08);if(s>best){best=s;pick={m,mv:n,t,ti:S.sides[t.side].act.indexOf(t)}}
  })});return pick||{m,mv:m.mv[0],t:fo[0],ti:S.sides[fo[0].side].act.indexOf(fo[0])}}
-function reset(m){if(m.ab==='Natural Cure'&&m.status){m.status=null;m.slp=0;L(`${m.n}'s Natural Cure healed its status condition!`)}m.ab=m.baseAb||m.ab;m.ss=0;m.boosts={atk:0,def:0,spa:0,spd:0,spe:0};m.enc=null;m.lastMv=null;m.redir=0;m.flinch=0;m.pc=0;m.salt=0;m.recharge=0;m.subHP=0}
+function reset(m){m.phantomCharge=null;if(m.ab==='Natural Cure'&&m.status){m.status=null;m.slp=0;L(`${m.n}'s Natural Cure healed its status condition!`)}m.ab=m.baseAb||m.ab;m.ss=0;m.boosts={atk:0,def:0,spa:0,spd:0,spe:0};m.enc=null;m.lastMv=null;m.redir=0;m.flinch=0;m.pc=0;m.salt=0;m.recharge=0;m.subHP=0}
 function winner(){const d=s=>!S.sides[s].team.some(m=>m.alive),a=d(0),b=d(1);if(a&&b){const order=S.eliminatedSides||[];return order.length>1?(order[0]===0?1:0):1}return a?1:b?0:null}
 function turn(){const from=S.log.length;S.turn++;L(`Turn ${S.turn}`,'t');const A=[];
  S.cmd.forEach((c,i)=>{if(c&&c!=='x')A.push({...c,m:S.sides[0].act[i]})});act(1).filter(m=>!m.cmd).forEach(m=>A.push(ai(m)));S.A=A;
