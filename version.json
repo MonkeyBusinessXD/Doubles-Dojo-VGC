@@ -1,6 +1,33 @@
 {
-  "latestVersion": "1.0.3",
+  "latestVersion": "1.0.5",
   "releases": [
+    {
+      "version": "1.0.5",
+      "date": "2026-12-16",
+      "title": "White Herb and burn damage refinements",
+      "features": [],
+      "bugFixes": [
+        "White Herb now immediately restores every lowered stat after a stat drop, including grouped multi-stat drops such as Close Combat, then is consumed.",
+        "Burn reduces physical move damage by 50%. Guts users instead receive the 1.5× Attack boost while statused and ignore burn’s damage penalty."
+      ]
+    },
+    {
+      "version": "1.0.4",
+      "date": "2026-12-15",
+      "title": "Ability, Mega Evolution and variable-power move fixes",
+      "features": [],
+      "bugFixes": [
+        "Mega Starmie’s Huge Power now doubles physical Attack damage.",
+        "Skill Swap now exchanges eligible abilities, including Huge Power and Slow Start.",
+        "Slow Start only affects a Pokémon while it currently has the ability, and its five-turn timer is tracked.",
+        "Crush Grip now uses the target’s remaining HP to calculate its variable power.",
+        "Variable-power physical and special moves are no longer incorrectly treated as status moves just because their base power is listed as zero.",
+        "Scald, Dire Claw, Poison Touch, Close Combat, White Herb, paralysis and poison now have their relevant battle effects.",
+        "Natural Cure now heals status when its Pokémon switches out.",
+        "Skill Swap changes revert when a Pokémon switches out, restoring its normal or Mega ability.",
+        "Psychic Terrain now checks whether a target is grounded, and Prankster status moves cannot affect opposing Dark types."
+      ]
+    },
     {
       "version": "1.0.3",
       "date": "2026-12-15",

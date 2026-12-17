@@ -100,8 +100,8 @@ textarea{height:150px;font:13px/1.35 ui-monospace,monospace}
 <script>
 
 // ---- Account and cloud-save support (Supabase)
-const DD_VERSION='1.0.3';
-const DD_RELEASES_FALLBACK=[{version:'1.0.3',date:'2026-12-15',title:'Team builder and battle result fixes',bugFixes:['The selected nature now displays correctly in the team builder, including its raised and lowered stat indicators.','If both sides lose their final Pokémon during the same move, the side whose final Pokémon fainted first loses; this correctly awards the win when an attack KOs the last opponent before Rocky Helmet retaliation.']},{version:'1.0.0',date:'2026-12-11',title:'First versioned release',changes:['Introduced version tracking and the release-history foundation.']}];
+const DD_VERSION='1.0.5';
+const DD_RELEASES_FALLBACK=[{version:'1.0.5',date:'2026-12-16',title:'White Herb and burn damage refinements',bugFixes:['White Herb now immediately restores every lowered stat after a stat drop, including grouped multi-stat drops such as Close Combat, then is consumed.','Burn reduces physical move damage by 50%; Guts users instead receive the 1.5× Attack boost while statused and ignore burn’s damage penalty.']},{version:'1.0.4',date:'2026-12-15',title:'Ability, Mega Evolution and variable-power move fixes',bugFixes:['Mega Starmie’s Huge Power now doubles physical Attack damage.','Skill Swap now exchanges eligible abilities, including Huge Power and Slow Start.','Slow Start only affects a Pokémon while it currently has the ability, and its five-turn timer is tracked.','Crush Grip now uses the target’s remaining HP to calculate its variable power.','Variable-power physical and special moves are no longer incorrectly treated as status moves just because their base power is listed as zero.','Scald, Dire Claw, Poison Touch, Close Combat, White Herb, paralysis and poison now have their relevant battle effects.','Natural Cure now heals status when its Pokémon switches out.','Skill Swap changes revert when a Pokémon switches out, restoring its normal or Mega ability.','Psychic Terrain now checks whether a target is grounded, and Prankster status moves cannot affect opposing Dark types.']},{version:'1.0.3',date:'2026-12-15',title:'Team builder and battle result fixes',bugFixes:['The selected nature now displays correctly in the team builder, including its raised and lowered stat indicators.','If both sides lose their final Pokémon during the same move, the side whose final Pokémon fainted first loses; this correctly awards the win when an attack KOs the last opponent before Rocky Helmet retaliation.']},{version:'1.0.0',date:'2026-12-11',title:'First versioned release',changes:['Introduced version tracking and the release-history foundation.']}];
 let ddReleaseManifest=null,ddUpdateAvailable=false,ddLatestVersion=DD_VERSION,ddManifestChecked=false;
 function ddEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function ddVersionParts(v){const m=String(v||'').match(/^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/);return m?m.slice(1,4).map(Number):null}
@@ -429,17 +429,20 @@ const needRep=s=>S.sides[s].act.map((m,i)=>m?-1:i).filter(i=>i>=0&&bench(s).leng
 function calc(m){const b=m.mega?m.mb:m.b,[pH,pA,pD,pS,pP,pE]=m.sp;m.mhp=Math.floor((2*b[0]+31)/2)+60+pH;
  const f=(i,p,k)=>Math.floor((Math.floor((2*b[i]+31)/2)+5+p)*(m.nat[0]===k?1.1:m.nat[1]===k?.9:1));
  m.st={atk:f(1,pA,'atk'),def:f(2,pD,'def'),spa:f(3,pS,'spa'),spd:f(4,pP,'spd'),spe:f(5,pE,'spe')}}
-function mk(d,side){d.mv.forEach(ensureMove);const m={...d,mv:[...d.mv],sp:[...d.sp],ty:[...d.ty],side,boosts:{atk:0,def:0,spa:0,spd:0,spe:0},alive:true,pc:0,sash:d.it==='Focus Sash'};calc(m);m.hp=m.mhp;return m}
-function spe(m){let s=m.st.spe*stg(m.boosts.spe);if(m.ss>0)s/=2;if(m.ab==='Chlorophyll'&&S.wx==='sun')s*=2;if(S.sides[m.side].tw)s*=2;if(m.ab==='Swift Swim'&&S.wx==='rain')s*=2;return s}
+function mk(d,side){d.mv.forEach(ensureMove);const m={...d,baseAb:d.ab,mv:[...d.mv],sp:[...d.sp],ty:[...d.ty],side,boosts:{atk:0,def:0,spa:0,spd:0,spe:0},alive:true,pc:0,sash:d.it==='Focus Sash'};calc(m);m.hp=m.mhp;return m}
+const grounded=m=>!m.ty.includes('Flying')&&m.ab!=='Levitate'&&m.it!=='Air Balloon';
+function spe(m){let s=m.st.spe*stg(m.boosts.spe);if(m.ab==='Slow Start'&&m.ss>0)s/=2;if(m.status==='par')s*=.5;if(m.ab==='Chlorophyll'&&S.wx==='sun')s*=2;if(S.sides[m.side].tw)s*=2;if(m.ab==='Swift Swim'&&S.wx==='rain')s*=2;return s}
 function eff(v,t){if(!v.t)return 1;if(v.t==='Ground'&&t.ab==='Levitate')return 0;const c=TC[v.t];let m=1;for(const d of t.ty){if(v.fd&&d==='Water'){m*=2;continue}
  if(c[0].split(' ').includes(d))m*=2;if(c[1].split(' ').includes(d))m*=.5;if(c[2].split(' ').includes(d))m=0}return m}
 function wx(w){S.wx=w;S.wxT=5;L({snow:'It started to snow!',rain:'It started to rain!',sun:'The sunlight turned harsh!'}[w])}
 function heal(m,f){const h=Math.min(m.mhp-m.hp,Math.floor(m.mhp*f));if(h>0){m.hp+=h;L(`${m.n} recovered HP.`)}}
+function useWhiteHerb(m){if(m.it!=='White Herb'||!Object.values(m.boosts).some(v=>v<0))return;Object.keys(m.boosts).forEach(key=>{if(m.boosts[key]<0)m.boosts[key]=0});m.it=null;L(`${m.n}'s White Herb restored all lowered stats!`)}
 function boost(m,k,n,src){if(n<0&&src&&src.side!==m.side&&m.ab==='Clear Body'&&!m.mega){L(`${m.n}'s Clear Body prevents stat loss!`);return}
  const o=m.boosts[k];m.boosts[k]=Math.max(-6,Math.min(6,o+n));if(m.boosts[k]===o)return;
  L(`${m.n}'s ${LB[k]} ${n>0?'rose':'fell'}${Math.abs(n)>1?' sharply':''}!`);
+ if(n<0&&!S.deferWhiteHerb)useWhiteHerb(m);
  if(n<0&&src&&src.side!==m.side&&m.ab==='Defiant'){m.boosts.atk=Math.min(6,m.boosts.atk+2);L(`${m.n}'s Defiant sharply raised its Attack!`)}}
-function enter(m){m.first=1;if(m.ab==='Slow Start')m.ss=5;const a=m.ab;L(`${S.sides[m.side].name==='You'?'You sent out':'Opponent sent out'} ${m.n}!`);commander(m);
+function enter(m){m.first=1;m.ss=m.ab==='Slow Start'?5:0;const a=m.ab;L(`${S.sides[m.side].name==='You'?'You sent out':'Opponent sent out'} ${m.n}!`);commander(m);
  if(a==='Snow Warning')wx('snow');else if(a==='Drizzle')wx('rain');else if(a==='Drought')wx('sun');
  else if(a==='Psychic Surge'){S.terr=5;L('Psychic Terrain covers the field!')}
  else if(a==='Intimidate')foes(m).forEach(f=>{L(`${m.n} intimidates ${f.n}!`);boost(f,'atk',-1,m)});
@@ -448,9 +451,9 @@ function faint(t){t.alive=false;t.hp=0;t.subHP=0;S.rv.km.push([S.turn,t.side,t.n
 function hurt(t,n){n=Math.max(0,Math.min(n,t.hp));
  if(n>=t.hp&&t.sash&&t.hp===t.mhp){n=t.hp-1;t.sash=0;t.it=null;L(`${t.n} hung on using its Focus Sash!`)}
  t.hp-=n;if(t.hp<=0)faint(t);else if(t.it==='Sitrus Berry'&&t.hp<=t.mhp/2){t.it=null;t.hp=Math.min(t.mhp,t.hp+Math.floor(t.mhp/4));L(`${t.n} ate its Sitrus Berry!`)}if(t.alive&&n>0&&(t.it==='Eject Button'&&S.ca&&S.ca.side!==t.side||t.ab==='Emergency Exit'&&t.hp<=t.mhp/2&&t.hp+n>t.mhp/2))(S.ej=S.ej||[]).push(t);return n}
-function dmg(a,t,v,sp,crit){let p=v.p;if(v.er)p=Math.max(1,Math.floor(150*a.hp/a.mhp));if(v.lr)p=50+50*S.sides[a.side].fallen;if(v.ko&&t.it)p*=1.5;
+function dmg(a,t,v,sp,crit){let p=v.p;if(v.hpPower)p=Math.max(1,Math.floor(v.hpPower*t.hp/t.mhp));if(v.er)p=Math.max(1,Math.floor(150*a.hp/a.mhp));if(v.lr)p=50+50*S.sides[a.side].fallen;if(v.ko&&t.it)p*=1.5;
  const ph=v.c==='p',ak=ph?'atk':'spa',dk=ph?'def':'spd';let as=a.boosts[ak],ds=t.boosts[dk];if(crit){as=Math.max(0,as);ds=Math.min(0,ds)}
- let A=a.st[ak]*stg(as)*(a.ss>0&&ph?.5:1)*(a.it==='Choice Band'&&ph||a.it==='Choice Specs'&&!ph?1.5:1),D=t.st[dk]*stg(ds)*(t.it==='Assault Vest'&&!ph?1.5:1);if(v.fp)A=t.st.atk*stg(t.boosts.atk);if(ph&&a.status==='brn')A*=.5;if(S.wx==='snow'&&ph&&t.ty.includes('Ice'))D*=1.5;if(a.ab==='Tough Claws'&&v.ct)p*=1.3;
+ let A=a.st[ak]*stg(as)*(a.ab==='Slow Start'&&a.ss>0&&ph&&!v.fp?.5:1)*(a.it==='Choice Band'&&ph&&!v.fp||a.it==='Choice Specs'&&!ph?1.5:1),D=t.st[dk]*stg(ds)*(t.it==='Assault Vest'&&!ph?1.5:1);if(v.fp)A=t.st.atk*stg(t.boosts.atk);if(ph&&a.status==='brn'&&a.ab!=='Guts'&&!v.fp)A*=.5;if(ph&&a.status&&a.ab==='Guts'&&!v.fp)A*=1.5;if(ph&&!v.fp&&(a.ab==='Huge Power'||a.ab==='Pure Power'))A*=2;if(S.wx==='snow'&&ph&&t.ty.includes('Ice'))D*=1.5;if(a.ab==='Tough Claws'&&v.ct)p*=1.3;
  let m=sp*(Math.floor(Math.floor(22*p*A/D)/50)+2);
  if(S.wx==='rain')m*=v.t==='Water'?1.5:v.t==='Fire'?.5:1;if(S.wx==='sun')m*=v.t==='Fire'?1.5:v.t==='Water'?.5:1;
  if(crit)m*=a.ab==='Sniper'?2.25:1.5;m*=R(.85,1);if(a.ty.includes(v.t))m*=1.5;if(TI[a.it]===v.t)m*=1.2;const e=eff(v,t);m*=e;
@@ -463,13 +466,14 @@ function selfFx(m,v){const sd=S.sides[m.side];if(v.sub){const cost=Math.floor(m.
  if(v.tw){sd.tw=4;L(`A tailwind blew behind ${sd.name==='You'?'your':'the opposing'} team!`)}
  if(v.veil){if(S.wx!=='snow'||sd.veil)L('But it failed!');else{sd.veil=m.it==='Light Clay'?8:5;L(`Aurora Veil made ${sd.name==='You'?'your':'the opposing'} team stronger against damage!`)}}
  if(v.tr){if(S.tr){S.tr=0;L('The twisted dimensions returned to normal!')}else{S.tr=5;L(`${m.n} twisted the dimensions!`)}}}
-function statFx(m,t,v){if(v.brn){if(t.status||t.ty.includes('Fire')||t.ab==='Purifying Salt')L(`It doesn't affect ${t.n}...`);else{t.status='brn';L(`${t.n} was burned!`)}}
+function statFx(m,t,v){if(v.swap){const blocked=new Set(['As One','Battle Bond','Commander','Comatose','Disguise','Gulp Missile','Ice Face','Illusion','Imposter','Multitype','Neutralizing Gas','Power Construct','RKS System','Schooling','Shields Down','Stance Change','Wonder Guard','Zen Mode','Zero to Hero']);if(blocked.has(m.ab)||blocked.has(t.ab)||m.ab===t.ab){L(`But Skill Swap failed! ${m.ab===t.ab?'Both Pokémon already have the same ability.':'One of the abilities cannot be swapped.'}`)}else{const old=m.ab,oldTarget=t.ab;m.ab=oldTarget;t.ab=old;m.ss=m.ab==='Slow Start'?5:0;t.ss=t.ab==='Slow Start'?5:0;L(`${m.n} swapped abilities with ${t.n}! ${m.n} now has ${m.ab}, and ${t.n} now has ${t.ab}.`)}}if(v.brn){if(t.status||t.ty.includes('Fire')||t.ab==='Purifying Salt')L(`It doesn't affect ${t.n}...`);else{t.status='brn';L(`${t.n} was burned!`)}}
  if(v.soak){t.ty=['Water'];L(`${t.n} transformed into the Water type!`)}
  if(v.enc){if(!t.lastMv||t.enc)L('But it failed!');else{t.enc={mv:t.lastMv,t:3};L(`${t.n} got an encore!`)}}
  if(v.slp){if(t.status||t.ty.includes('Grass')||t.ab==='Purifying Salt')L(`It doesn't affect ${t.n}...`);else{t.status='slp';t.slp=2+Math.floor(Math.random()*3);L(`${t.n} fell asleep!`)}}}
 function exec(a){const m=a.m;if(!m.alive||m.cmd||!S.sides[m.side].act.includes(m))return;let name=a.mv;if(m.enc&&m.lastMv&&name!==m.enc.mv)name=m.enc.mv;const v=M[name],pr=pri({m,mv:name});
  m.moved=1;S.ca=m;S.cv=name;if(m.recharge){m.recharge=0;L(`${m.n} must recharge!`,'s');return}if(m.flinch){L(`${m.n} flinched and couldn't move!`,'s');return}
  if(m.status==='slp'){if(--m.slp>0){L(`${m.n} is fast asleep.`,'s');return}m.status=null;L(`${m.n} woke up!`)}
+ if(m.status==='par'&&rnd(.25)){L(`${m.n} is fully paralyzed and couldn't move!`,'s');return}
  if((v.fo||v.fi)&&!m.first){L(`${m.n} used ${name}! But it failed!`);return}
  L(`${m.n} used ${name}!`,'u');m.lastMv=name;
  if(v.wide){m.pc=0;selfFx(m,v);return}
@@ -484,7 +488,8 @@ function exec(a){const m=a.m;if(!m.alive||m.cmd||!S.sides[m.side].act.includes(m
  for(const t of ts){if(!t.alive||!m.alive||t.cmd)continue;const sd=S.sides[t.side];
   if(t.prot){S.rv.pb[t.side]++;L(`${t.n} protected itself!`);continue}
   if(sd.wg&&(v.tg==='f'||v.tg==='all')){S.rv.pb[t.side]++;L(`Wide Guard protected ${t.n}!`);continue}
-  if(S.terr&&pr>0&&!t.ty.includes('Flying')&&t.side!==m.side){L(`Psychic Terrain blocked the priority move on ${t.n}!`);continue}
+  if(S.terr&&pr>0&&grounded(t)&&t.side!==m.side){L(`Psychic Terrain blocked the priority move on ${t.n}!`);continue}
+  if(m.ab==='Prankster'&&v.c==='x'&&t.side!==m.side&&t.ty.includes('Dark')){L(`${t.n}'s Dark typing blocked the Prankster-boosted move!`);continue}
   if(v.c==='x'&&t.ab==='Good as Gold'&&t.side!==m.side){L(`${t.n}'s Good as Gold blocked it!`);continue}
   if(v.sp){const ta=(S.A||[]).find(x=>x.m===t&&x.mv);if(t.moved||!ta||M[ta.mv].c==='x'){L('But it failed!');continue}}
   let ac=v.a;if((v.n==='Blizzard'&&S.wx==='snow')||(v.n==='Hurricane'&&S.wx==='rain'))ac=0;
@@ -500,12 +505,14 @@ function exec(a){const m=a.m;if(!m.alive||m.cmd||!S.sides[m.side].act.includes(m
   if(v.rc){hurt(m,Math.max(1,Math.floor(n*v.rc)));L(`${m.n} is hit with recoil!`)}
   if(v.ct&&t.it==='Rocky Helmet'&&m.alive){hurt(m,Math.floor(m.mhp/6));L(`${m.n} was hurt by Rocky Helmet!`)}
   if(!t.alive)continue;
+  if(m.ab==='Poison Touch'&&v.ct&&rnd(.3)&&!t.status&&!t.ty.some(x=>x==='Poison'||x==='Steel')&&!['Purifying Salt','Immunity','Pastel Veil'].includes(t.ab)){t.status='psn';L(`${t.n} was poisoned by ${m.n}'s Poison Touch!`)}
+  if(v.dc&&rnd(.5)&&!t.status){const st=['psn','par','slp'][Math.floor(Math.random()*3)],immune=st==='psn'?(t.ty.some(x=>x==='Poison'||x==='Steel')||['Purifying Salt','Immunity','Pastel Veil'].includes(t.ab)):st==='par'?(t.ty.includes('Electric')||t.ab==='Limber'||t.ab==='Purifying Salt'): (t.ty.includes('Grass')||['Purifying Salt','Insomnia','Vital Spirit','Sweet Veil'].includes(t.ab));if(!immune){t.status=st;if(st==='slp')t.slp=2+Math.floor(Math.random()*3);L(`${t.n} was ${st==='psn'?'poisoned':st==='par'?'paralyzed':'put to sleep'} by Dire Claw!`)}}
   if(v.ch&&rnd(v.ch[1]))boost(t,v.ch[0],v.ch[2],m);
   if(v.fl&&!t.moved&&rnd(v.fl))t.flinch=1;
   if(v.bn&&rnd(v.bn)&&!t.status&&!t.ty.includes('Fire')&&t.ab!=='Purifying Salt'){t.status='brn';L(`${t.n} was burned!`)}
   if(v.salt&&!t.salt){t.salt=1;L(`${t.n} is being salt cured!`)}
   if(v.ko&&t.it){L(`${m.n} knocked off ${t.n}'s ${t.it}!`);t.it=null;t.sash=0}}
- if(hit&&m.alive){if(v.ou){const tt=mates(m).find(x=>x.cmd);if(tt)boost(m,tt.n==='Tatsugiri-Droopy'?'def':tt.n==='Tatsugiri-Stretchy'?'spe':'atk',1,m)}if(v.recharge){m.recharge=1;L(`${m.n} must recharge next turn!`)}if(v.sb&&rnd(v.sb))boost(m,'atk',1,m);(v.sf||[]).forEach(([k,n])=>boost(m,k,n,m))}}
+ if(hit&&m.alive){if(v.ou){const tt=mates(m).find(x=>x.cmd);if(tt)boost(m,tt.n==='Tatsugiri-Droopy'?'def':tt.n==='Tatsugiri-Stretchy'?'spe':'atk',1,m)}if(v.recharge){m.recharge=1;L(`${m.n} must recharge next turn!`)}if(v.sb&&rnd(v.sb))boost(m,'atk',1,m);if(v.sf?.length){S.deferWhiteHerb=1;v.sf.forEach(([k,n])=>boost(m,k,n,m));S.deferWhiteHerb=0;useWhiteHerb(m)}}}
 function ai1(m){const fo=foes(m),ally=mates(m);let best=-1,pick=null;
  m.mv.forEach(n=>{if(m.enc&&n!==m.enc.mv)return;const v=M[n],targets=v.tg==='o'?fo:[fo[0]];targets.forEach(t=>{if(!t)return;let s=0;
   if(v.pro)s=m.pc?0:24+(m.hp<m.mhp*.4?34:0)+(fo.some(f=>f.first&&f.mv.includes('Fake Out'))?18:0);
@@ -517,18 +524,18 @@ function ai1(m){const fo=foes(m),ally=mates(m);let best=-1,pick=null;
   else if(v.c!=='x'){const xs=v.tg==='o'?[t]:fo;let total=0;xs.forEach(x=>{const d=dmg(m,x,v,xs.length>1?.75:1,false)[0];total+=Math.min(d,x.hp)/Math.max(1,x.hp)*100+(d>=x.hp?65:0)});s=total*((v.a||100)/100);if(v.tg==='all'&&ally.some(a=>eff(v,a)>0))s=0}
   s+=(v.pr||0)*5;s*=R(.92,1.08);if(s>best){best=s;pick={m,mv:n,t,ti:S.sides[t.side].act.indexOf(t)}}
  })});return pick||{m,mv:m.mv[0],t:fo[0],ti:S.sides[fo[0].side].act.indexOf(fo[0])}}
-function reset(m){m.boosts={atk:0,def:0,spa:0,spd:0,spe:0};m.enc=null;m.lastMv=null;m.redir=0;m.flinch=0;m.pc=0;m.salt=0;m.recharge=0;m.subHP=0}
+function reset(m){if(m.ab==='Natural Cure'&&m.status){m.status=null;m.slp=0;L(`${m.n}'s Natural Cure healed its status condition!`)}m.ab=m.baseAb||m.ab;m.ss=0;m.boosts={atk:0,def:0,spa:0,spd:0,spe:0};m.enc=null;m.lastMv=null;m.redir=0;m.flinch=0;m.pc=0;m.salt=0;m.recharge=0;m.subHP=0}
 function winner(){const d=s=>!S.sides[s].team.some(m=>m.alive),a=d(0),b=d(1);if(a&&b){const order=S.eliminatedSides||[];return order.length>1?(order[0]===0?1:0):1}return a?1:b?0:null}
 function turn(){const from=S.log.length;S.turn++;L(`Turn ${S.turn}`,'t');const A=[];
  S.cmd.forEach((c,i)=>{if(c&&c!=='x')A.push({...c,m:S.sides[0].act[i]})});act(1).filter(m=>!m.cmd).forEach(m=>A.push(ai(m)));S.A=A;
  A.filter(a=>a.sw!=null).forEach(a=>{const sd=S.sides[0],i=sd.act.indexOf(a.m);releaseCommander(a.m);reset(a.m);S.rv.sw++;L(`${a.m.n}, come back!`);sd.act[i]=sd.team[a.sw];enter(sd.team[a.sw])});
- A.forEach(a=>{if(a.mega&&a.m.alive&&!a.m.cmd){const m=a.m;m.mega=1;m.ab=m.mab||m.ab;if(m.mty)m.ty=[...m.mty];calc(m);S.megaUsed=1;L(`${m.n} Mega Evolved into ${m.mn||`Mega ${m.n}`}!`)}});
+ A.forEach(a=>{if(a.mega&&a.m.alive&&!a.m.cmd){const m=a.m;m.mega=1;m.baseAb=m.mab||m.ab;m.ab=m.mab||m.ab;if(m.ab!=='Slow Start')m.ss=0;if(m.mty)m.ty=[...m.mty];calc(m);S.megaUsed=1;L(`${m.n} Mega Evolved into ${m.mn||`Mega ${m.n}`}!`)}});
  const key=a=>spe(a.m)*(S.tr?-1:1);
  for(const a of A.filter(a=>a.mv).sort((x,y)=>pri(y)-pri(x)||key(y)-key(x)||Math.random()-.5)){exec(a);ejects();if(winner()!==null)break}
  if(winner()===null)endTurn();after();play(from)}
 function endTurn(){S.ca=null;for(const s of[0,1])for(const m of act(s)){
   if(m.salt){hurt(m,Math.floor(m.mhp/(m.ty.some(x=>x==='Water'||x==='Steel')?4:8)));L(`${m.n} is hurt by Salt Cure!`)}
-  if(m.alive&&m.it==='Leftovers')heal(m,1/16);if(m.alive&&m.status==='brn'){hurt(m,Math.floor(m.mhp/16));L(`${m.n} is hurt by its burn!`)}
+  if(m.alive&&m.it==='Leftovers')heal(m,1/16);if(m.alive&&m.status==='brn'){hurt(m,Math.floor(m.mhp/16));L(`${m.n} is hurt by its burn!`)}if(m.alive&&m.status==='psn'){hurt(m,Math.floor(m.mhp/8));L(`${m.n} is hurt by poison!`)}
   if(m.alive&&m.enc&&--m.enc.t<=0)m.enc=null}
  for(const m of S.sides.flatMap(s=>s.team)){if(m.ss>0)m.ss--;m.prot=0;m.redir=0;m.first=0;m.flinch=0;m.moved=0}
  for(const sd of S.sides){sd.wg=0;if(sd.tw&&!--sd.tw)L(`The tailwind petered out on ${sd.name==='You'?'your':'the opposing'} side.`);if(sd.veil&&!--sd.veil)L('Aurora Veil wore off.')}
@@ -782,13 +789,13 @@ function review(){const r=S.rv,my=S.sides[0],g=[],b=[],lst=a=>a.length?`<ul>${a.
  return`<div class='stage hero' style='margin-top:12px'><h3>Battle review</h3><div class='panel'><b>${S.rankBefore||rankName()} → ${S.rankAfter||rankName()}</b><p>${S.rankDelta>=0?'+':''}${S.rankDelta||0} Rank Points · ${S.win===0?'Victory':'Defeat'}</p><small>Remaining Pokémon: ${S.rankStats?.alive??my.team.filter(m=>m.alive).length}/4 · KOs: ${S.rankStats?.foeKOs??0}–${S.rankStats?.myKOs??0} · Damage share: ${S.rankStats?.damageShare??0}% · Field-control actions: ${S.rankStats?.controls??0} · Guard blocks: ${S.rankStats?.blocks??0} · Super-effective hits: ${S.rankStats?.superHits??0}</small><div class='bar'><i style='width:${RANK.points}%;background:var(--ac)'></i></div><small>${RANK.points}/100 RP in ${rankName()}</small></div><div class='fg'><div><b>Went well</b>${lst(g)}</div><div><b>To improve</b>${lst(b)}</div></div><b>Key moments</b>${lst(ev)}<p>Damage dealt: you ${r.dm[0]} · opponent ${r.dm[1]} · ${DIFF[S.diff]} · ${S.opp.name}</p><p><button class='go' onclick='coach()'>Ask the VGC coach (Claude)</button></p><div id='coach' style='white-space:pre-wrap'></div></div>`}
 // ---- Reg M-D data-driven builder (data from the Pokemon database export)
 const FX={Detect:{pro:1,pr:4},'Spiky Shield':{pro:1,pr:4},'King’s Shield':{pro:1,pr:4},'Baneful Bunker':{pro:1,pr:4},'Silk Trap':{pro:1,pr:4},'Burning Bulwark':{pro:1,pr:4},Obstruct:{pro:1,pr:4},
- 'Drain Punch':{dr:.5,ct:1},'Leech Life':{dr:.5,ct:1},'Giga Drain':{dr:.5},'Horn Leech':{dr:.5,ct:1},'Draining Kiss':{dr:.75},'Mega Drain':{dr:.5},'Parabolic Charge':{dr:.5},
+ 'Skill Swap':{swap:1},'Crush Grip':{hpPower:120},'Hard Press':{hpPower:100},'Scald':{bn:.3},'Dire Claw':{ct:1,dc:1},'Close Combat':{ct:1,sf:[['def',-1],['spd',-1]]},'Fake Out':{ct:1},'Drain Punch':{dr:.5,ct:1},'Leech Life':{dr:.5,ct:1},'Giga Drain':{dr:.5},'Horn Leech':{dr:.5,ct:1},'Draining Kiss':{dr:.75},'Mega Drain':{dr:.5},'Parabolic Charge':{dr:.5},
  'Will-O-Wisp':{brn:1},'Foul Play':{fp:1,ct:1},Snarl:{ch:['spa',1,-1]},'First Impression':{fi:1,ct:1},'Order Up':{ou:1,ct:0},'Frenzy Plant':{recharge:1},'Hyper Beam':{recharge:1},'Giga Impact':{recharge:1},'Blast Burn':{recharge:1},'Hydro Cannon':{recharge:1},'Rock Wrecker':{recharge:1},'Meteor Assault':{recharge:1},Substitute:{sub:1}};
 Object.assign(M['Sucker Punch'],{sp:1});
 const TI={'Metal Coat':'Steel',Charcoal:'Fire','Mystic Water':'Water','Miracle Seed':'Grass',Magnet:'Electric','Never-Melt Ice':'Ice','Black Belt':'Fighting','Poison Barb':'Poison','Soft Sand':'Ground','Sharp Beak':'Flying','Twisted Spoon':'Psychic','Silver Powder':'Bug','Hard Stone':'Rock','Spell Tag':'Ghost','Dragon Fang':'Dragon','Black Glasses':'Dark','Fairy Feather':'Fairy','Silk Scarf':'Normal'};
 function ejects(){const l=S.ej||[];S.ej=[];for(const t of l){if(!t.alive)continue;const sd=S.sides[t.side],i=sd.act.indexOf(t),b=bench(t.side)[0];if(i<0||!b)continue;if(t.it==='Eject Button')t.it=null;reset(t);L(`${t.n} was switched out!`);sd.act[i]=b;enter(b)}}
 const DBM=DB.M,esc=s=>String(s).replace(/'/g,'&#39;');
-function ensureMove(n){if(n==='Struggle'&&!M[n])M[n]={n,t:'Normal',c:'p',p:50,a:0,tg:'o',ct:1};if(M[n])return;const k=DBM.find(x=>x[0]===n);if(k){M[n]={n,t:k[1],c:k[3]===0&&k[2]!=='x'?'x':k[2],p:k[3],a:k[4],tg:k[6],pr:k[5]||undefined};if(FX[n])Object.assign(M[n],FX[n])}}
+function ensureMove(n){if(n==='Struggle'&&!M[n])M[n]={n,t:'Normal',c:'p',p:50,a:0,tg:'o',ct:1};if(M[n])return;const k=DBM.find(x=>x[0]===n);if(k){M[n]={n,t:k[1],c:k[2],p:k[3],a:k[4],tg:k[6],pr:k[5]||undefined};if(FX[n])Object.assign(M[n],FX[n])}}
 function legalMoves(m){const s=DB.S[m.n];return s?s.m.map(i=>DBM[i][0]):m.mv}
 function stonesFor(m){const s=DB.S[m.n];return s&&s.g?s.g.map(x=>x.st):[]}
 function syncMega(m){const g=(DB.S[m.n]||{}).g,x=g&&g.find(y=>y.st===m.it);m.mb=x?x.b:undefined;m.mty=x?x.t:undefined;m.mab=x?(x.a||m.ab):undefined;m.ms=x?x.st:undefined;m.mn=x?x.n:undefined}
